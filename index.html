@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoucherPost — Section 8 & HAP Remittance Auto-Matcher for Rent Manager</title>
+  <meta name="description" content="Turn 200-line NYCHA, HPD, CityFHEPS & Section 8 remittance PDFs into clean Rent Manager, AppFolio, or Buildium batch imports in 10 seconds — and catch silent split drift before you misbill a tenant." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --surface-muted: #F3F2EE;
+      --ink: #0F172A;
+      --ink-soft: #475569;
+      --ink-faint: #64748B;
+      --border: #E2E0D8;
+      --accent: #0F766E;
+      --accent-dark: #115E59;
+      --accent-soft: #CCFBF1;
+      --amber: #B45309;
+      --amber-bg: #FEF3C7;
+      --crimson: #BE123C;
+      --crimson-bg: #FFE4E6;
+      --green: #15803D;
+      --green-bg: #DCFCE7;
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(250, 249, 246, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 66px; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--ink); font-weight: 800; font-size: 1.12rem; letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: var(--ink); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 0.95rem;
+    }
+    .brand-mark span { color: #2DD4BF; }
+    .nav-links { display: flex; align-items: center; gap: 24px; }
+    .nav-links a {
+      text-decoration: none; color: var(--ink-soft); font-size: 0.92rem; font-weight: 500;
+    }
+    .nav-links a:hover { color: var(--ink); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 600; font-size: 0.93rem; border-radius: 10px;
+      padding: 11px 18px; cursor: pointer; text-decoration: none;
+      border: 1px solid transparent; transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); }
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-dark:hover { background: #1E293B; transform: translateY(-1px); }
+    .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-outline:hover { border-color: var(--ink); }
+    .btn-sm { padding: 8px 13px; font-size: 0.84rem; border-radius: 8px; }
+
+    /* HERO */
+    .hero { padding: 64px 0 42px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; color: var(--accent);
+      text-transform: uppercase; margin-bottom: 20px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .hero h1 {
+      font-size: clamp(2.1rem, 4.7vw, 3.45rem);
+      font-weight: 800; line-height: 1.09; letter-spacing: -0.03em;
+      max-width: 840px; margin: 0 auto 18px;
+    }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p.lead {
+      font-size: clamp(1.02rem, 1.8vw, 1.18rem);
+      color: var(--ink-soft); max-width: 680px; margin: 0 auto 28px;
+    }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 28px; }
+    .trust-strip {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px;
+      font-size: 0.84rem; color: var(--ink-faint); font-weight: 500;
+    }
+    .trust-strip span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* DEMO CARD */
+    .demo-section { padding: 18px 0 72px; }
+    .demo-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .demo-topbar {
+      background: #0F172A; color: #F8FAFC;
+      padding: 14px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .demo-topbar-left { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; font-weight: 600; }
+    .live-pill {
+      background: rgba(45, 212, 191, 0.16); color: #5EEAD4;
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+    }
+    .demo-controls {
+      padding: 18px 20px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 14px; align-items: end;
+    }
+    .field-label {
+      display: block; font-size: 0.74rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--ink-faint); margin-bottom: 6px;
+    }
+    .segmented {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .seg-btn {
+      flex: 1; min-width: 110px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink-soft); font-size: 0.83rem; font-weight: 600;
+      padding: 9px 12px; border-radius: 9px; cursor: pointer; transition: all 0.14s;
+      text-align: left;
+    }
+    .seg-btn small { display: block; font-weight: 500; font-size: 0.73rem; color: var(--ink-faint); }
+    .seg-btn.active {
+      border-color: var(--accent); background: #F0FDFA; color: var(--accent-dark);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .pms-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pms-pill {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink-soft); font-size: 0.82rem; font-weight: 600;
+      padding: 9px 12px; border-radius: 9px; cursor: pointer;
+    }
+    .pms-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .demo-body { padding: 20px; }
+
+    /* KPI GRID */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.76rem; font-weight: 600; color: var(--ink-faint); margin-bottom: 4px; }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 0.76rem; color: var(--ink-soft); margin-top: 2px; }
+    .kpi.amber { background: #FFFBEB; border-color: #FDE68A; }
+    .kpi.amber .kpi-val { color: var(--amber); }
+    .kpi.crimson { background: #FFF1F2; border-color: #FECDD3; }
+    .kpi.crimson .kpi-val { color: var(--crimson); }
+    .kpi.green { background: #F0FDF4; border-color: #BBF7D0; }
+    .kpi.green .kpi-val { color: var(--green); }
+
+    /* TOOLBAR */
+    .table-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-tab {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink-soft); font-size: 0.8rem; font-weight: 600;
+      padding: 6px 11px; border-radius: 8px; cursor: pointer;
+    }
+    .filter-tab.active { background: var(--accent-soft); color: var(--accent-dark); border-color: #99F6E4; }
+    .action-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* TABLE */
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; min-width: 720px; }
+    thead th {
+      text-align: left; font-size: 0.73rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--ink-faint);
+      background: var(--surface-muted); padding: 10px 12px; border-bottom: 1px solid var(--border);
+    }
+    tbody td { padding: 11px 12px; border-bottom: 1px solid #EFECE6; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr { cursor: pointer; transition: background 0.12s; }
+    tbody tr:hover { background: #F8FAFC; }
+    tbody tr.selected { background: #F0FDFA; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+    }
+    .badge-match { background: var(--green-bg); color: var(--green); }
+    .badge-drift { background: var(--amber-bg); color: var(--amber); }
+    .badge-short { background: var(--crimson-bg); color: var(--crimson); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* INSPECTOR PANEL */
+    .inspector {
+      margin-top: 16px; border: 1px solid var(--border); border-radius: 12px;
+      background: #F8FAFC; padding: 16px 18px;
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px;
+    }
+    .inspector h4 { font-size: 0.94rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .inspector p { font-size: 0.86rem; color: var(--ink-soft); margin-bottom: 10px; }
+    .email-preview {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; font-size: 0.79rem; color: var(--ink); white-space: pre-wrap; line-height: 1.48;
+      max-height: 170px; overflow-y: auto;
+    }
+    .inspector-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .shield-box {
+      background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 9px;
+      padding: 10px 12px; font-size: 0.82rem; color: #92400E;
+    }
+
+    /* SECTIONS */
+    section.band { padding: 64px 0; border-top: 1px solid var(--border); }
+    .section-head { max-width: 680px; margin-bottom: 36px; }
+    .section-head h2 {
+      font-size: clamp(1.6rem, 3vw, 2.25rem); font-weight: 800; letter-spacing: -0.025em; margin-bottom: 10px;
+    }
+    .section-head p { color: var(--ink-soft); font-size: 1rem; }
+
+    /* 3-COL CARDS */
+    .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow-sm);
+    }
+    .card-num {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--accent-soft); color: var(--accent-dark);
+      font-weight: 800; font-size: 0.85rem; display: grid; place-items: center; margin-bottom: 14px;
+    }
+    .card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+    .card p { font-size: 0.9rem; color: var(--ink-soft); }
+
+    /* ROI CALC */
+    .roi-box {
+      background: var(--ink); color: #F8FAFC; border-radius: 18px; padding: 28px;
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center;
+    }
+    .roi-box h3 { font-size: 1.4rem; font-weight: 800; margin-bottom: 8px; }
+    .roi-box p { color: #CBD5E1; font-size: 0.93rem; margin-bottom: 18px; }
+    input[type="range"] { width: 100%; accent-color: #2DD4BF; cursor: pointer; }
+    .roi-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .roi-stat {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 14px;
+    }
+    .roi-stat small { display: block; color: #94A3B8; font-size: 0.76rem; margin-bottom: 4px; }
+    .roi-stat strong { font-size: 1.35rem; color: #5EEAD4; }
+
+    /* PRICING */
+    .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 880px; }
+    .price-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px; position: relative;
+    }
+    .price-card.featured {
+      border: 2px solid var(--accent); box-shadow: var(--shadow-md);
+    }
+    .pop-tag {
+      position: absolute; top: -12px; right: 20px;
+      background: var(--accent); color: #fff; font-size: 0.72rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .price-amount { font-size: 2.3rem; font-weight: 800; letter-spacing: -0.03em; margin: 10px 0 4px; }
+    .price-amount span { font-size: 0.95rem; font-weight: 500; color: var(--ink-faint); }
+    .price-list { list-style: none; margin: 18px 0 22px; display: grid; gap: 9px; font-size: 0.9rem; color: var(--ink-soft); }
+    .price-list li::before { content: "✓ "; color: var(--accent); font-weight: 800; }
+    .pilot-banner {
+      margin-top: 20px; max-width: 880px;
+      background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 12px;
+      padding: 14px 18px; font-size: 0.9rem; color: var(--accent-dark); font-weight: 500;
+    }
+
+    /* PILOT FORM */
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start;
+    }
+    .pilot-form {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px; box-shadow: var(--shadow-sm);
+      display: grid; gap: 14px;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .input, select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 9px; font-size: 0.92rem; font-family: inherit; background: var(--bg); color: var(--ink);
+    }
+    .input:focus, select:focus { outline: none; border-color: var(--accent); background: #fff; }
+    .form-success {
+      display: none; background: #F0FDF4; border: 1px solid #86EFAC; color: #166534;
+      border-radius: 10px; padding: 14px; font-size: 0.9rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 44px;
+      font-size: 0.84rem; color: var(--ink-faint);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 0.86rem; font-weight: 600; box-shadow: var(--shadow-md);
+      opacity: 0; pointer-events: none; transform: translateY(8px); transition: all 0.2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 860px) {
+      .nav-links { display: none; }
+      .demo-controls { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .inspector, .cards-3, .roi-box, .pricing-grid, .form-grid, .form-row { grid-template-columns: 1fr; }
+      .hero { padding: 42px 0 28px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a class="brand" href="#">
+      <div class="brand-mark">V<span>P</span></div>
+      VoucherPost
+    </a>
+    <div class="nav-links">
+      <a href="#demo">Live Demo</a>
+      <a href="#how">How It Works</a>
+      <a href="#pricing">Pricing</a>
+    </div>
+    <a class="btn btn-primary btn-sm" href="#pilot">Join Founding Pilot</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <div class="eyebrow"><span class="dot"></span> Built for Rent Manager · AppFolio · Buildium</div>
+    <h1>Turn a 200-line Section 8 remittance PDF into a <em>clean batch import</em> in 10 seconds.</h1>
+    <p class="lead">
+      Drop your NYCHA, HPD, CityFHEPS, or PHA remittance advice. VoucherPost matches every unit, catches silent tenant/HAP split drift before you misbill a resident, and exports a ready-to-post batch CSV — or syncs straight to Rent Manager.
+    </p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#demo">Try Live Reconciliation Demo ↓</a>
+      <a class="btn btn-outline" href="#pilot">Test on 1 Real PDF (Free)</a>
+    </div>
+    <div class="trust-strip">
+      <span>✓ Keep your existing PMS — zero migration</span>
+      <span>✓ NYCHA · HPD · CityFHEPS · Section 8 / HCV</span>
+      <span>✓ Preview → Confirm → Export or API Sync</span>
+    </div>
+  </div>
+</header>
+
+<section id="demo" class="demo-section">
+  <div class="container">
+    <div class="demo-shell">
+      <div class="demo-topbar">
+        <div class="demo-topbar-left">
+          <span class="live-pill">INTERACTIVE DEMO</span>
+          <span id="demo-filename" class="mono">NYCHA_HAP_Remittance_Dec2026.pdf</span>
+        </div>
+        <div style="font-size:0.8rem;color:#94A3B8;">Click any flagged row to inspect Split Drift or copy the Agency Follow-Up Email</div>
+      </div>
+
+      <div class="demo-controls">
+        <div>
+          <span class="field-label">1. Choose Sample Agency Remittance PDF</span>
+          <div class="segmented">
+            <button class="seg-btn active" data-dataset="nycha" onclick="selectDataset('nycha', this)">
+              NYCHA Section 8 (Dec 2026)
+              <small>10 units · $18,415.00 ACH · 2 drifts, 2 issues</small>
+            </button>
+            <button class="seg-btn" data-dataset="cityfheps" onclick="selectDataset('cityfheps', this)">
+              NYC HRA CityFHEPS (Dec 2026)
+              <small>7 units · $13,260.00 EFT · 1 drift, 2 issues</small>
+            </button>
+          </div>
+        </div>
+        <div>
+          <span class="field-label">2. Target PMS Export Format</span>
+          <div class="pms-pills">
+            <button class="pms-pill active" data-pms="Rent Manager" onclick="selectPms('Rent Manager', this)">Rent Manager</button>
+            <button class="pms-pill" data-pms="AppFolio" onclick="selectPms('AppFolio', this)">AppFolio</button>
+            <button class="pms-pill" data-pms="Buildium" onclick="selectPms('Buildium', this)">Buildium</button>
+          </div>
+        </div>
+        <div>
+          <button class="btn btn-dark" onclick="reRunDemo()">↻ Re-run Parse</button>
+        </div>
+      </div>
+
+      <div class="demo-body">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Remittance Parsed</div>
+            <div class="kpi-val mono" id="kpi-total">$18,415</div>
+            <div class="kpi-sub" id="kpi-lines">10 voucher lines checked</div>
+          </div>
+          <div class="kpi green">
+            <div class="kpi-label">Clean Auto-Matches</div>
+            <div class="kpi-val mono" id="kpi-clean">6 units</div>
+            <div class="kpi-sub">Ready for 1-click batch post</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-label">Split Drift Caught</div>
+            <div class="kpi-val mono" id="kpi-drift">2 units</div>
+            <div class="kpi-sub">Late notices shielded automatically</div>
+          </div>
+          <div class="kpi crimson">
+            <div class="kpi-label">Short-Pay / Abatement</div>
+            <div class="kpi-val mono" id="kpi-short">$2,340</div>
+            <div class="kpi-sub" id="kpi-short-sub">2 units need agency chase</div>
+          </div>
+        </div>
+
+        <div class="table-toolbar">
+          <div class="filter-tabs" id="filter-tabs">
+            <button class="filter-tab active" data-filter="all" onclick="setFilter('all', this)">All Lines</button>
+            <button class="filter-tab" data-filter="match" onclick="setFilter('match', this)">Clean Match</button>
+            <button class="filter-tab" data-filter="drift" onclick="setFilter('drift', this)">Split Drift</button>
+            <button class="filter-tab" data-filter="short" onclick="setFilter('short', this)">Short-Pay / Missing</button>
+          </div>
+          <div class="action-group">
+            <button class="btn btn-primary btn-sm" onclick="downloadBatchCsv()">⬇ Download <span id="pms-btn-label">Rent Manager</span> Batch CSV</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Building / Unit</th>
+                <th>Tenant & Voucher #</th>
+                <th class="num">PMS Expected HAP</th>
+                <th class="num">Agency Paid</th>
+                <th class="num">Delta</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="demo-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="inspector" id="inspector"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="band">
+  <div class="container">
+    <div class="section-head">
+      <h2>Built for how Section 8 accounting actually breaks.</h2>
+      <p>Your PMS stays the accounting source of truth. VoucherPost sits right in front of it so your team stops spending two days every month keying PDFs and apologizing to tenants over agency split changes.</p>
+    </div>
+    <div class="cards-3">
+      <div class="card">
+        <div class="card-num">1</div>
+        <h3>Any Agency PDF → Matched in Seconds</h3>
+        <p>Drop NYCHA, HPD, CityFHEPS, FHEPS, HASA, or regional PHA remittance PDFs. VoucherPost reads every line, maps voucher IDs to your exact PMS unit/tenant accounts, and flags retro adjustments separately.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">2</div>
+        <h3>Split Drift Detector & Tenant Shield</h3>
+        <p>When an agency silently changes the HAP/tenant share after recertification, VoucherPost catches the exact dollar drift, opens a fix checklist for your PMS, and flags the unit so you don't send a wrong late notice.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">3</div>
+        <h3>1-Click Batch CSV or Direct RM Sync</h3>
+        <p>Start Day 1 with clean, pre-formatted batch import CSVs for Rent Manager, AppFolio, or Buildium — or connect your Rent Manager Open API for preview → confirm → read-back posting.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="container">
+    <div class="roi-box">
+      <div>
+        <h3>See what VoucherPost saves your team each month</h3>
+        <p>Slide to your active voucher / Section 8 unit count across all buildings.</p>
+        <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px;">
+          <span>Voucher Units</span>
+          <span class="mono" style="color:#5EEAD4;" id="roi-units-label">180 units</span>
+        </div>
+        <input id="roi-slider" type="range" min="25" max="800" step="25" value="180" oninput="updateRoi(this.value)" />
+      </div>
+      <div class="roi-stats">
+        <div class="roi-stat">
+          <small>Bookkeeping Time Saved</small>
+          <strong id="roi-hours">14 hrs/mo</strong>
+        </div>
+        <div class="roi-stat">
+          <small>Avg. Missed HAP / Abatements Caught</small>
+          <strong id="roi-caught">$2,160/mo</strong>
+        </div>
+        <div class="roi-stat">
+          <small>Recommended Plan</small>
+          <strong id="roi-plan">$349/mo</strong>
+        </div>
+        <div class="roi-stat">
+          <small>Typical Payback</small>
+          <strong>1st week</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" class="band">
+  <div class="container">
+    <div class="section-head">
+      <h2>Simple portfolio pricing. No PMS migration.</h2>
+      <p>Keep Rent Manager, AppFolio, or Buildium. Cancel anytime in one click.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <h3 style="font-size:1.15rem;">Instant Mode</h3>
+        <div class="price-amount">$199 <span>/ month</span></div>
+        <div style="font-size:0.85rem;color:var(--ink-faint);">Up to 150 voucher units · Works Day 1 with zero API setup</div>
+        <ul class="price-list">
+          <li>Unlimited NYCHA, HPD, CityFHEPS &amp; PHA PDF parsing</li>
+          <li>Automatic Split Drift, Short-Pay &amp; Missing Check detection</li>
+          <li>Ready-to-import Batch CSV for Rent Manager, AppFolio &amp; Buildium</li>
+          <li>1-click Agency Follow-Up email packets for abatements &amp; short-pays</li>
+        </ul>
+        <a class="btn btn-outline" style="width:100%;" href="#pilot">Start Founding Pilot</a>
+      </div>
+      <div class="price-card featured">
+        <span class="pop-tag">MOST POPULAR FOR RM</span>
+        <h3 style="font-size:1.15rem;">Direct Rent Manager Sync</h3>
+        <div class="price-amount">$349 <span>/ month</span></div>
+        <div style="font-size:0.85rem;color:var(--ink-faint);">Up to 500 voucher units · Direct Open API integration</div>
+        <ul class="price-list">
+          <li>Everything in Instant Mode</li>
+          <li>Direct Rent Manager API connect (multi-location aware)</li>
+          <li>Preview → Confirm → Execute → Read-back batch posting</li>
+          <li>Automatic tenant balance-quote &amp; late-notice drift shield list</li>
+          <li>Priority onboarding &amp; custom agency PDF parser support</li>
+        </ul>
+        <a class="btn btn-primary" style="width:100%;" href="#pilot">Reserve Founding Pilot Spot</a>
+      </div>
+    </div>
+    <div class="pilot-banner">
+      <strong>Founding Pilot Offer:</strong> First 10 management companies get <strong>50% off their first 3 months</strong> + a free live test on one real (or redacted) remittance PDF before paying a dollar.
+    </div>
+  </div>
+</section>
+
+<section id="pilot" class="band">
+  <div class="container">
+    <div class="form-grid">
+      <div>
+        <div class="eyebrow" style="margin-bottom:14px;"><span class="dot"></span> Free Live PDF Test</div>
+        <h2 style="font-size:2rem;font-weight:800;letter-spacing:-0.025em;margin-bottom:12px;">Want to see VoucherPost run on one of your real remittances?</h2>
+        <p style="color:var(--ink-soft);margin-bottom:18px;">
+          Send us your details and we'll run a 5-minute walkthrough using your exact PMS format (Rent Manager, AppFolio, or Buildium). Zero commitment, no sales fluff.
+        </p>
+        <ul class="price-list" style="margin-top:8px;">
+          <li>Test on 1 real NYCHA / HPD / CityFHEPS / PHA remittance PDF</li>
+          <li>We hand back the matched batch CSV + Split Drift report free</li>
+          <li>Lock in 50% Founding Pilot pricing if you love it</li>
+        </ul>
+      </div>
+
+      <form class="pilot-form" id="pilot-form" onsubmit="submitPilot(event)">
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="f-name">Your Name</label>
+            <input class="input" id="f-name" required placeholder="David Cohen" />
+          </div>
+          <div>
+            <label class="field-label" for="f-company">Management Company</label>
+            <input class="input" id="f-company" required placeholder="Metro Property Group" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="f-email">Work Email</label>
+            <input class="input" id="f-email" type="email" required placeholder="david@metroprop.com" />
+          </div>
+          <div>
+            <label class="field-label" for="f-pms">Current PMS</label>
+            <select id="f-pms">
+              <option>Rent Manager</option>
+              <option>AppFolio</option>
+              <option>Buildium</option>
+              <option>Yardi</option>
+              <option>Other / Spreadsheets</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="f-units">Approx. Voucher / Section 8 Units</label>
+          <select id="f-units">
+            <option>Under 50 units</option>
+            <option selected>50 – 150 units</option>
+            <option>150 – 500 units</option>
+            <option>500+ units</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Request Free PDF Test &amp; Pilot Spot →</button>
+        <div class="form-success" id="form-success"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <footer>
+    <div><strong>VoucherPost</strong> · A PropGroup LLC product · <a href="mailto:info@propgroupllc.com" style="color:inherit;">info@propgroupllc.com</a></div>
+    <div>Built for Rent Manager, AppFolio &amp; Buildium operators · Not affiliated with LCS / Rent Manager</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DATASETS = {
+  nycha: {
+    filename: "NYCHA_HAP_Remittance_Dec2026.pdf",
+    agency: "NYCHA Section 8",
+    postDate: "2026-12-03",
+    rows: [
+      { id: "VP-101", prop: "517 W 171st St", unit: "2B", acct: "RM-4402", tenant: "M. Morales", voucher: "NY-884120", expected: 1840, paid: 1840, status: "match", note: "Exact HAP match against RM recurring charge." },
+      { id: "VP-102", prop: "517 W 171st St", unit: "4D", acct: "RM-4418", tenant: "R. Guzman", voucher: "NY-884391", expected: 1620, paid: 1765, status: "drift", tenantExpected: 480, note: "NYCHA increased HAP by +$145 (likely annual recertification or utility-allowance update). RM still bills tenant $480 instead of $335.", code: "SPLIT_DRIFT" },
+      { id: "VP-103", prop: "901 E 179th St", unit: "1A", acct: "RM-5104", tenant: "D. Baptiste", voucher: "NY-772019", expected: 2150, paid: 2150, status: "match", note: "Exact HAP match against RM recurring charge." },
+      { id: "VP-104", prop: "901 E 179th St", unit: "3C", acct: "RM-5119", tenant: "C. Jimenez", voucher: "NY-772448", expected: 1890, paid: 0, status: "short", note: "NYCHA remitted $0.00 (Remittance code: HQS Abatement — self-cert not logged). $1,890 withheld.", code: "HQS_ABATEMENT" },
+      { id: "VP-105", prop: "1420 Grand Concourse", unit: "5F", acct: "RM-6201", tenant: "T. Okafor", voucher: "NY-901184", expected: 2280, paid: 2280, status: "match", note: "Exact HAP match against RM recurring charge." },
+      { id: "VP-106", prop: "1420 Grand Concourse", unit: "6A", acct: "RM-6214", tenant: "L. Santiago", voucher: "NY-901502", expected: 1960, paid: 1835, status: "drift", tenantExpected: 390, note: "NYCHA decreased HAP by -$125 (tenant income increase on annual recert). RM still expects $1,960 HAP — tenant share needs updating to $515.", code: "SPLIT_DRIFT" },
+      { id: "VP-107", prop: "2180 Ryer Ave", unit: "2E", acct: "RM-7032", tenant: "A. Vasquez", voucher: "NY-663890", expected: 1750, paid: 1750, status: "match", note: "Exact HAP match against RM recurring charge." },
+      { id: "VP-108", prop: "2180 Ryer Ave", unit: "4B", acct: "RM-7049", tenant: "S. Mensah", voucher: "NY-664112", expected: 2040, paid: 1590, status: "short", note: "Short-paid by -$450 (NYCHA adjustment code: Prior-Month Recoupment without notice on file).", code: "SHORT_PAY" },
+      { id: "VP-109", prop: "517 W 171st St", unit: "5A", acct: "RM-4431", tenant: "E. Peralta", voucher: "NY-884775", expected: 2495, paid: 2495, status: "match", note: "Exact HAP match against RM recurring charge." },
+      { id: "VP-110", prop: "901 E 179th St", unit: "6D", acct: "RM-5142", tenant: "J. Almonte", voucher: "NY-772905", expected: 2710, paid: 2710, status: "match", note: "Exact HAP match against RM recurring charge." }
+    ]
+  },
+  cityfheps: {
+    filename: "NYC_HRA_CityFHEPS_EFT_Dec2026.pdf",
+    agency: "NYC HRA CityFHEPS",
+    postDate: "2026-12-04",
+    rows: [
+      { id: "CF-201", prop: "1420 Grand Concourse", unit: "2C", acct: "RM-6188", tenant: "K. Williams", voucher: "CF-309112", expected: 2350, paid: 2350, status: "match", note: "Exact CityFHEPS monthly match." },
+      { id: "CF-202", prop: "1420 Grand Concourse", unit: "3A", acct: "RM-6192", tenant: "N. Herrera", voucher: "CF-309445", expected: 2120, paid: 2290, status: "drift", tenantExpected: 310, note: "HRA paid +$170 above RM split after lease renewal adjustment. Update RM recurring HAP split to $2,290.", code: "SPLIT_DRIFT" },
+      { id: "CF-203", prop: "2180 Ryer Ave", unit: "1D", acct: "RM-7011", tenant: "M. Diallo", voucher: "CF-418022", expected: 2240, paid: 0, status: "short", note: "Missing from Dec 2026 EFT batch — annual HRA renewal packet pending agency sign-off ($2,240 missing).", code: "MISSING_EFT" },
+      { id: "CF-204", prop: "2180 Ryer Ave", unit: "3F", acct: "RM-7028", tenant: "P. Castillo", voucher: "CF-418390", expected: 1980, paid: 1980, status: "match", note: "Exact CityFHEPS monthly match." },
+      { id: "CF-205", prop: "517 W 171st St", unit: "1C", acct: "RM-4390", tenant: "Y. Rosario", voucher: "CF-204819", expected: 2450, paid: 2450, status: "match", note: "Exact CityFHEPS monthly match." },
+      { id: "CF-206", prop: "901 E 179th St", unit: "4A", acct: "RM-5126", tenant: "B. Pierre", voucher: "CF-512004", expected: 2050, paid: 1710, status: "short", note: "Short-paid by -$340 (prorated mid-month stop flag in HRA portal).", code: "SHORT_PAY" },
+      { id: "CF-207", prop: "901 E 179th St", unit: "5B", acct: "RM-5135", tenant: "G. Santana", voucher: "CF-512388", expected: 2480, paid: 2480, status: "match", note: "Exact CityFHEPS monthly match." }
+    ]
+  }
+};
+
+let currentDataset = 'nycha';
+let currentPms = 'Rent Manager';
+let currentFilter = 'all';
+let selectedRowId = 'VP-102';
+
+function fmt(n) { return '$' + n.toLocaleString('en-US'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function selectDataset(key, btn) {
+  currentDataset = key;
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const ds = DATASETS[key];
+  const firstFlag = ds.rows.find(r => r.status !== 'match') || ds.rows[0];
+  selectedRowId = firstFlag.id;
+  renderDemo();
+  showToast('Parsed ' + ds.filename + ' in 0.8s');
+}
+
+function selectPms(pms, btn) {
+  currentPms = pms;
+  document.querySelectorAll('.pms-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('pms-btn-label').textContent = pms;
+  showToast('Export format switched to ' + pms);
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDemo();
+}
+
+function reRunDemo() {
+  const tbody = document.getElementById('demo-tbody');
+  tbody.style.opacity = '0.35';
+  setTimeout(() => {
+    tbody.style.opacity = '1';
+    renderDemo();
+    showToast('Reconciliation complete — ' + DATASETS[currentDataset].rows.length + ' lines matched');
+  }, 320);
+}
+
+function buildAgencyEmail(ds, r) {
+  return `Subject: ${ds.agency} Payment Discrepancy — ${r.prop} Apt ${r.unit} (Voucher ${r.voucher})\n\nHello ${ds.agency} Landlord Services,\n\nWe received the ${ds.postDate} remittance batch and noticed a discrepancy for ${r.tenant} at ${r.prop}, Unit ${r.unit} (Voucher #${r.voucher}):\n• Expected Monthly HAP: ${fmt(r.expected)}\n• Remitted Amount: ${fmt(r.paid)}\n• Difference: ${fmt(r.paid - r.expected)}\n• Issue Flagged: ${r.note}\n\nPlease confirm the updated HAP notice / release schedule and let us know if any additional documentation is needed.\n\nThank you,\nAccounting Team`;
+}
+
+function renderDemo() {
+  const ds = DATASETS[currentDataset];
+  document.getElementById('demo-filename').textContent = ds.filename;
+
+  const totalPaid = ds.rows.reduce((s, r) => s + r.paid, 0);
+  const cleanRows = ds.rows.filter(r => r.status === 'match');
+  const driftRows = ds.rows.filter(r => r.status === 'drift');
+  const shortRows = ds.rows.filter(r => r.status === 'short');
+  const shortDollars = shortRows.reduce((s, r) => s + (r.expected - r.paid), 0);
+
+  document.getElementById('kpi-total').textContent = fmt(totalPaid);
+  document.getElementById('kpi-lines').textContent = ds.rows.length + ' voucher lines checked';
+  document.getElementById('kpi-clean').textContent = cleanRows.length + ' units';
+  document.getElementById('kpi-drift').textContent = driftRows.length + ' units';
+  document.getElementById('kpi-short').textContent = fmt(shortDollars);
+  document.getElementById('kpi-short-sub').textContent = shortRows.length + ' units need agency chase';
+
+  const filtered = currentFilter === 'all' ? ds.rows : ds.rows.filter(r => r.status === currentFilter);
+  const tbody = document.getElementById('demo-tbody');
+  tbody.innerHTML = filtered.map(r => {
+    const delta = r.paid - r.expected;
+    const deltaStr = delta === 0 ? '$0' : (delta > 0 ? '+' + fmt(delta) : '-' + fmt(Math.abs(delta)));
+    const badge = r.status === 'match'
+      ? '<span class="badge badge-match">✓ Clean Match</span>'
+      : r.status === 'drift'
+      ? '<span class="badge badge-drift">⚠ Split Drift</span>'
+      : '<span class="badge badge-short">✕ Short / Missing</span>';
+    const sel = r.id === selectedRowId ? 'selected' : '';
+    return `<tr class="${sel}" onclick="selectRow('${r.id}')">
+      <td><strong>${r.prop}</strong><br><span style="color:var(--ink-faint);font-size:0.78rem;">Unit ${r.unit} · <span class="mono">${r.acct}</span></span></td>
+      <td>${r.tenant}<br><span class="mono" style="color:var(--ink-faint);font-size:0.77rem;">${r.voucher}</span></td>
+      <td class="num mono">${fmt(r.expected)}</td>
+      <td class="num mono"><strong>${fmt(r.paid)}</strong></td>
+      <td class="num mono" style="font-weight:700;color:${delta === 0 ? 'var(--green)' : r.status === 'drift' ? 'var(--amber)' : 'var(--crimson)'}">${deltaStr}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+
+  const selRow = ds.rows.find(r => r.id === selectedRowId) || filtered[0] || ds.rows[0];
+  renderInspector(ds, selRow);
+}
+
+function selectRow(id) {
+  selectedRowId = id;
+  renderDemo();
+}
+
+function renderInspector(ds, r) {
+  const box = document.getElementById('inspector');
+  if (r.status === 'match') {
+    box.innerHTML = `
+      <div>
+        <h4><span class="badge badge-match">✓ Clean Match</span> ${r.prop} · Unit ${r.unit} (${r.tenant})</h4>
+        <p>${r.note} Included automatically in your <strong>${currentPms}</strong> batch import file for <strong>${fmt(r.paid)}</strong>.</p>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:flex-end;">
+        <button class="btn btn-outline btn-sm" onclick="downloadBatchCsv()">Export Batch CSV (${currentPms})</button>
+      </div>
+    `;
+    return;
+  }
+  const emailTxt = buildAgencyEmail(ds, r);
+  const shieldHtml = r.status === 'drift'
+    ? `<div class="shield-box"><strong>Tenant Notice Shield ON:</strong> Outbound automated late notices &amp; balance quotes for <strong>${r.tenant} (Unit ${r.unit})</strong> are flagged to hold until the recurring HAP/tenant split is updated in ${currentPms}.</div>`
+    : `<div class="shield-box" style="background:#FFF1F2;border-color:#FECDD3;color:#9F1239;"><strong>Agency Recovery Task Created:</strong> ${fmt(r.expected - r.paid)} withheld by ${ds.agency}. Do not charge tenant for agency short-pay.</div>`;
+
+  box.innerHTML = `
+    <div>
+      <h4>${r.status === 'drift' ? '<span class="badge badge-drift">⚠ Split Drift Inspector</span>' : '<span class="badge badge-short">✕ Short-Pay Recovery</span>'} ${r.prop} · Unit ${r.unit}</h4>
+      <p>${r.note}</p>
+      ${shieldHtml}
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span class="field-label" style="margin:0;">1-Click Agency Follow-Up Email</span>
+        <button class="btn btn-dark btn-sm" onclick="copyEmail()">Copy Email</button>
+      </div>
+      <div class="email-preview mono" id="email-preview-txt">${emailTxt}</div>
+    </div>
+  `;
+}
+
+function copyEmail() {
+  const txt = document.getElementById('email-preview-txt').textContent;
+  navigator.clipboard?.writeText(txt);
+  showToast('Agency follow-up email copied!');
+}
+
+function downloadBatchCsv() {
+  const ds = DATASETS[currentDataset];
+  let header, lines;
+  if (currentPms === 'Rent Manager') {
+    header = "Property,Unit,TenantAccountID,TenantName,VoucherNumber,Agency,PostDate,ChargeType,Amount,Reference,ReconciliationStatus";
+    lines = ds.rows.filter(r => r.paid > 0).map(r =>
+      `"${r.prop}","${r.unit}","${r.acct}","${r.tenant}","${r.voucher}","${ds.agency}","${ds.postDate}","HAP Payment",${r.paid.toFixed(2)},"${ds.filename}","${r.status.toUpperCase()}"`
+    );
+  } else if (currentPms === 'AppFolio') {
+    header = "PropertyName,UnitName,OccupancyID,Payer,PaymentDate,Amount,PaymentType,Memo,DriftFlag";
+    lines = ds.rows.filter(r => r.paid > 0).map(r =>
+      `"${r.prop}","${r.unit}","${r.acct}","${ds.agency}","${ds.postDate}",${r.paid.toFixed(2)},"ACH","HAP ${r.voucher} - ${r.tenant}","${r.status === 'drift' ? 'REVIEW_SPLIT' : 'OK'}"`
+    );
+  } else {
+    header = "Property,Unit,Resident,Date,Account,Amount,Memo,Status";
+    lines = ds.rows.filter(r => r.paid > 0).map(r =>
+      `"${r.prop}","${r.unit}","${r.tenant}","${ds.postDate}","Subsidy Income - HAP",${r.paid.toFixed(2)},"${ds.agency} ${r.voucher}","${r.status.toUpperCase()}"`
+    );
+  }
+  const csv = [header, ...lines].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `VoucherPost_${currentPms.replace(/\s+/g,'')}_${currentDataset}_Batch.csv`;
+  a.click();
+  showToast(`Downloaded ${currentPms} Batch CSV (${lines.length} payments)`);
+}
+
+function updateRoi(units) {
+  units = Number(units);
+  document.getElementById('roi-units-label').textContent = units + ' units';
+  const hrs = Math.max(3, Math.round(units * 0.08));
+  const caught = Math.round(units * 12);
+  document.getElementById('roi-hours').textContent = hrs + ' hrs/mo';
+  document.getElementById('roi-caught').textContent = fmt(caught) + '/mo';
+  document.getElementById('roi-plan').textContent = units <= 150 ? '$199/mo' : '$349/mo';
+}
+
+function submitPilot(e) {
+  e.preventDefault();
+  const name = document.getElementById('f-name').value.trim();
+  const company = document.getElementById('f-company').value.trim();
+  const email = document.getElementById('f-email').value.trim();
+  const pms = document.getElementById('f-pms').value;
+  const units = document.getElementById('f-units').value;
+  const subject = encodeURIComponent(`VoucherPost Founding Pilot — ${company} (${pms})`);
+  const body = encodeURIComponent(`Hi VoucherPost team,\n\nI'd like to test VoucherPost on a sample remittance PDF and reserve a Founding Pilot spot:\n\nName: ${name}\nCompany: ${company}\nEmail: ${email}\nCurrent PMS: ${pms}\nVoucher Units: ${units}\n`);
+  const mailto = `mailto:info@propgroupllc.com?subject=${subject}&body=${body}`;
+  const box = document.getElementById('form-success');
+  box.style.display = 'block';
+  box.innerHTML = `<strong>Spot reserved for ${company}!</strong><br>Click below to send your request straight to our onboarding desk (or email <strong>info@propgroupllc.com</strong>):<br><br><a class="btn btn-primary btn-sm" href="${mailto}">Open Pre-Filled Email →</a>`;
+  showToast('Founding Pilot request ready!');
+}
+
+renderDemo();
+updateRoi(180);
+</script>
+</body>
+</html>
